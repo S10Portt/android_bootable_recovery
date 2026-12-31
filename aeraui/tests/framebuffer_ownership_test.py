@@ -28,8 +28,9 @@ using gr_surface = void*;
 struct GGLSurface { unsigned version, width, height, stride; unsigned char* data; int format; };
 struct lv_display_t { void* user; };
 struct lv_area_t {};
-static int ready=0, blits=0;
-static bool fail_scale=false;
+static int ready=0, blits=0, draws=0;
+static bool fail_scale=false, fast_copy=false;
+constexpr size_t kBytesPerPixel=4;
 void* lv_display_get_user_data(lv_display_t* d) { return d->user; }
 void lv_display_flush_ready(lv_display_t*) { ++ready; }
 bool lv_display_flush_is_last(lv_display_t*) { return true; }
@@ -38,6 +39,12 @@ constexpr const char* kLogTag="AERA test";
 int __android_log_print(int,const char*,const char*,...) { return 0; }
 int gr_drm_present(gr_surface) { return 0; }
 void gr_flip() {}
+int gr_draw_frame(const unsigned char* pixels,int width,int height,int row_bytes) {
+    assert(pixels[0] == 42 && width == 720 && height == 1541 && row_bytes == 720*4);
+    if (!fast_copy) return -1;
+    ++draws;
+    return 0;
+}
 void gr_blit(gr_surface input,int,int,int,int,int,int) {
     assert(static_cast<GGLSurface*>(input)->data[0] == 42); ++blits;
 }
@@ -81,7 +88,11 @@ int main() {
         self.transform_.scaled=false;
         Impl::FlushDisplay(&display,&area,pixels);
     }
-    assert(ready==384 && blits==384 && self.submitted==384);
+    assert(ready==384 && blits==384 && self.submitted==384 && draws==0);
+    // A supported panel takes the frame without any pixelflinger surface.
+    fast_copy=true;
+    Impl::FlushDisplay(&display,&area,pixels);
+    assert(ready==385 && blits==384 && self.submitted==385 && draws==1);
     assert(pixels[0]==42);
     std::puts("384 scaled, failed-scale and unscaled flushes passed; borrowed pixels retained");
 }

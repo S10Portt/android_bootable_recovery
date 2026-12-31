@@ -38,6 +38,7 @@
 #include <pixelflinger/pixelflinger.h>
 #include "minuitwrp/placement.h"
 #include "minuitwrp/minui.h"
+#include "frame_copy.hpp"
 #include "graphics.h"
 // For std::min and std::max
 #include <algorithm>
@@ -369,6 +370,27 @@ void gr_fill(int x, int y, int w, int h)
 
     if(gr_is_curr_clr_opaque)
         gl->enable(gl, GGL_BLEND);
+}
+
+int gr_draw_frame(const unsigned char* pixels, int width, int height, int row_bytes)
+{
+    if (gr_draw == NULL || gr_draw->data == NULL || pixels == NULL || row_bytes <= 0 ||
+        gr_rotation != 0 || overscan_offset_x != 0 || overscan_offset_y != 0 ||
+        gr_draw->pixel_bytes != 4)
+        return -1;
+
+    bool swap_red_blue;
+    if (gr_draw->format == GGL_PIXEL_FORMAT_BGRA_8888)
+        swap_red_blue = false;
+    else if (gr_draw->format == GGL_PIXEL_FORMAT_RGBA_8888 ||
+             gr_draw->format == GGL_PIXEL_FORMAT_RGBX_8888)
+        swap_red_blue = true;
+    else
+        return -1;
+
+    static minuitwrp::FrameCopier copier;
+    return copier.Copy(pixels, width, height, row_bytes, gr_draw->data, gr_draw->width,
+                       gr_draw->height, gr_draw->row_bytes, swap_red_blue) ? 0 : -1;
 }
 
 void gr_blit(gr_surface source, int sx, int sy, int w, int h, int dx, int dy)

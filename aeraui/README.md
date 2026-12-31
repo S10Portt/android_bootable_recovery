@@ -9,6 +9,9 @@ and does not use PageManager for ordinary navigation or tool screens.
 - minui remains the Android recovery display/input compatibility layer.
 - The initial backend uses one full-screen XRGB8888 buffer so minui's DRM
   double-buffering cannot expose stale partial frames.
+- On framebuffer devices LVGL only redraws what changed in that buffer.
+  `gr_draw_frame()` then copies and scales the complete picture to the panel;
+  pixelflinger is only used for rotated, overscanned or 16-bit panels.
 - Recovery operations use the existing native backend through the narrow
   `include/aeraui/backend.hpp` controller API. PartitionManager remains
   responsible for partition discovery, backup, restore, wipe and mounting.

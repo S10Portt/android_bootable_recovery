@@ -326,13 +326,14 @@ public:
           static_cast<uint32_t>(scanout_surface1_->row_bytes),
           LV_DISPLAY_RENDER_MODE_DIRECT);
     } else {
-      // A full-frame compositor is retained only as a safe non-DRM fallback.
-      lv_display_set_color_format(
-          display_, direct_scanout_ ? LV_COLOR_FORMAT_XRGB8888
-                                    : LV_COLOR_FORMAT_ARGB8888);
+      // Without direct scanout LVGL keeps the picture in one buffer that no
+      // display reads from. Only changed areas need to be drawn into it; the
+      // last flush of a frame copies the complete picture to the panel.
+      lv_display_set_color_format(display_, LV_COLOR_FORMAT_XRGB8888);
       lv_display_set_buffers(display_, draw_buffer_, nullptr,
                              static_cast<uint32_t>(buffer_size_),
-                             LV_DISPLAY_RENDER_MODE_FULL);
+                             direct_scanout_ ? LV_DISPLAY_RENDER_MODE_FULL
+                                             : LV_DISPLAY_RENDER_MODE_DIRECT);
     }
     lv_display_set_flush_cb(display_, FlushDisplay);
     SyncAudioRotation();
@@ -3939,47 +3940,52 @@ private:
       return;
     }
 
-    GGLSurface surface{};
-    surface.version = sizeof(surface);
-    surface.width = static_cast<GGLuint>(self->width_);
-    surface.height = static_cast<GGLuint>(self->height_);
-    surface.stride = self->width_;
-    surface.data = pixels;
-    surface.format = GGL_PIXEL_FORMAT_BGRA_8888;
-
     if (lv_display_flush_is_last(display)) {
-      gr_surface output = static_cast<gr_surface>(&surface);
-      gr_surface scaled = nullptr;
-      int32_t output_width = self->width_;
-      int32_t output_height = self->height_;
-      if (self->transform_.IsScaled()) {
-        // res_scale_surface() frees its input descriptor on success.
-        // Copy the descriptor; the pixel buffer still belongs to LVGL.
-        auto *scaling_source =
-            static_cast<GGLSurface *>(std::malloc(sizeof(GGLSurface)));
-        if (scaling_source != nullptr) *scaling_source = surface;
-        if (scaling_source != nullptr &&
-            res_scale_surface(static_cast<gr_surface>(scaling_source), &scaled,
-                              static_cast<float>(self->physical_width_) /
-                                  self->width_,
-                              static_cast<float>(self->physical_height_) /
-                                  self->height_) == 0) {
-          output = scaled;
-          output_width = self->physical_width_;
-          output_height = self->physical_height_;
-        } else {
-          std::free(scaling_source);
-          __android_log_print(ANDROID_LOG_ERROR, kLogTag,
-                              "minui could not scale the adaptive frame");
-        }
-      }
-      gr_blit(output, 0, 0, output_width, output_height, 0, 0);
+      if (gr_draw_frame(pixels, self->width_, self->height_,
+                        self->width_ * static_cast<int>(kBytesPerPixel)) != 0)
+        self->BlitWithPixelflinger(pixels);
       gr_flip();
-      if (scaled != nullptr) res_free_surface(scaled);
       self->TrackSubmittedFrame();
       recorder::CapturePresentedFrame();
     }
     lv_display_flush_ready(display);
+  }
+
+  // Slow, but also handles rotated panels, overscan and 16-bit framebuffers.
+  void BlitWithPixelflinger(uint8_t *pixels) {
+    GGLSurface surface{};
+    surface.version = sizeof(surface);
+    surface.width = static_cast<GGLuint>(width_);
+    surface.height = static_cast<GGLuint>(height_);
+    surface.stride = width_;
+    surface.data = pixels;
+    surface.format = GGL_PIXEL_FORMAT_BGRA_8888;
+
+    gr_surface output = static_cast<gr_surface>(&surface);
+    gr_surface scaled = nullptr;
+    int32_t output_width = width_;
+    int32_t output_height = height_;
+    if (transform_.IsScaled()) {
+      // res_scale_surface() frees its input descriptor on success.
+      // Copy the descriptor; the pixel buffer still belongs to LVGL.
+      auto *scaling_source =
+          static_cast<GGLSurface *>(std::malloc(sizeof(GGLSurface)));
+      if (scaling_source != nullptr) *scaling_source = surface;
+      if (scaling_source != nullptr &&
+          res_scale_surface(static_cast<gr_surface>(scaling_source), &scaled,
+                            static_cast<float>(physical_width_) / width_,
+                            static_cast<float>(physical_height_) / height_) == 0) {
+        output = scaled;
+        output_width = physical_width_;
+        output_height = physical_height_;
+      } else {
+        std::free(scaling_source);
+        __android_log_print(ANDROID_LOG_ERROR, kLogTag,
+                            "minui could not scale the adaptive frame");
+      }
+    }
+    gr_blit(output, 0, 0, output_width, output_height, 0, 0);
+    if (scaled != nullptr) res_free_surface(scaled);
   }
 
   bool ConfigureDirectScanout() {

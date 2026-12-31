@@ -103,6 +103,11 @@ int gr_ttf_getMaxFontHeight(void *font);
 void gr_ttf_dump_stats(void);
 
 void gr_blit(gr_surface source, int sx, int sy, int w, int h, int dx, int dy);
+// Fills the whole screen with a 32-bit B, G, R, X frame, scaling it if its size
+// differs from the panel's. This is much faster than gr_blit(). Returns -1 and
+// draws nothing if the display needs gr_blit() (rotated panel, overscan or an
+// unsupported pixel format). Call gr_flip() afterwards.
+int gr_draw_frame(const unsigned char* pixels, int width, int height, int row_bytes);
 void gr_blit_rotated(gr_surface source, int sx, int sy, int w, int h, int dx, int dy, int angle);
 unsigned int gr_get_width(gr_surface surface);
 unsigned int gr_get_height(gr_surface surface);
