@@ -91,6 +91,11 @@ func globalFlags(ctx android.BaseContext) []string {
 			cflags = append(cflags, fmt.Sprintf("-D%s=%d", metric, parsed))
 		}
 	}
+	// Exported by the vendorsetup.sh of the device, like the other AERA build options.
+	textSize := ctx.Config().Getenv("AERA_DEFAULT_TEXT_SIZE")
+	if parsed, err := strconv.Atoi(textSize); err == nil && parsed >= 0 && parsed <= 3 {
+		cflags = append(cflags, fmt.Sprintf("-DAERA_DEFAULT_TEXT_SIZE=%d", parsed))
+	}
 	cflags = append(cflags, aeraUiLanguageFlags(ctx)...)
 	return cflags
 }

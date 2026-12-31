@@ -88,6 +88,11 @@
 #include "aera_wifi_dispatcher.hpp"
 #endif
 
+// Text size used until one is chosen: 0 Compact, 1 Standard, 2 Comfortable, 3 Spacious.
+#ifndef AERA_DEFAULT_TEXT_SIZE
+#define AERA_DEFAULT_TEXT_SIZE 1
+#endif
+
 extern "C" int aeraui_install_package(const char *path) {
   if (!path || !path[0]) return 1;
   int wipe_cache = 0;
@@ -2522,11 +2527,10 @@ InterfaceSize RecoveryInterfaceSize() {
   LoadAeraPreferencesIfAvailable();
   const int value = std::clamp(
       DataManager::GetIntValue("aera_interface_size"), 0, 3);
-  // DataManager returns zero for an unset integer. Preserve today's UI as the
-  // default by storing human-readable names and treating empty as Normal.
+  // DataManager returns zero for an unset integer, which would select Compact.
+  // Treat an empty value as the default of this build instead.
   const std::string stored = DataManager::GetStrValue("aera_interface_size");
-  return stored.empty() ? InterfaceSize::kNormal
-                        : static_cast<InterfaceSize>(value);
+  return static_cast<InterfaceSize>(stored.empty() ? AERA_DEFAULT_TEXT_SIZE : value);
 }
 bool RecoverySetInterfaceSize(InterfaceSize size) {
   const int value = static_cast<int>(size);
@@ -2978,7 +2982,7 @@ EarlyUiPreferences DefaultEarlyUiPreferences() {
   preferences.surface_style = 0;
   preferences.tinted_icon_backgrounds = 0;
   preferences.themed_home_icons = 0;
-  preferences.interface_size = 1;
+  preferences.interface_size = AERA_DEFAULT_TEXT_SIZE;
   preferences.language = AERA_DEFAULT_LANGUAGE;
   preferences.keyboard_layout = "qwerty";
   preferences.home_grid_columns = 3;
@@ -3044,7 +3048,8 @@ EarlyUiPreferences CaptureCurrentEarlyUiPreferences() {
       DataManager::GetIntValue("aera_themed_home_icons") != 0 ? 1 : 0;
   const std::string interface_size = DataManager::GetStrValue("aera_interface_size");
   preferences.interface_size =
-      interface_size.empty() ? 1 : std::clamp(atoi(interface_size.c_str()), 0, 3);
+      interface_size.empty() ? AERA_DEFAULT_TEXT_SIZE
+                             : std::clamp(atoi(interface_size.c_str()), 0, 3);
   preferences.language = DataManager::GetStrValue("tw_language");
   preferences.ui_font = DataManager::GetStrValue("aera_ui_font");
   if (!ValidLanguage(preferences.language)) preferences.language = AERA_DEFAULT_LANGUAGE;

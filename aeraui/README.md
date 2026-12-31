@@ -37,6 +37,9 @@ Keep the width and height in the same proportion as the panel, otherwise the
 picture is stretched. `AERA_SCREEN_W` is optional: without it the UI is the
 usual 1440 px wide.
 
+`export AERA_DEFAULT_TEXT_SIZE=3` in `vendorsetup.sh` selects the text size used
+until one is saved: 0 Compact, 1 Standard (default), 2 Comfortable, 3 Spacious.
+
 For bring-up, create `/tmp/aeraui-capture` over ADB. The runner removes
 the request and writes the current framebuffer to `/tmp/aeraui.png`.
 
