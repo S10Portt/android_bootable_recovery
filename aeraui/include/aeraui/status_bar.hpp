@@ -23,6 +23,8 @@ enum class StatusBarAction {
 void ConfigureStatusBar(int32_t height, int32_t left_indent,
                         int32_t right_indent);
 int32_t StatusBarHeight();
+// Hides the rotation tile while the renderer cannot turn the picture.
+void SetRotationAvailable(bool available);
 // True while the pull-down shade (including its closing animation) owns
 // pointer input above the current scene.
 bool StatusBarShadeOpen();

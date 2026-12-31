@@ -177,6 +177,7 @@ struct StatusState {
 
 constexpr int kShadeHeight = 1390;
 int32_t gStatusBarHeight = 165;
+bool gRotationAvailable = true;
 int32_t gStatusIndentLeft = 54;
 int32_t gStatusIndentRight = 54;
 lv_obj_t *gOpenShade = nullptr;
@@ -338,6 +339,7 @@ void RebuildQuickTiles(StatusState *state) {
     *tile = nullptr;
   }
   state->shade_mobile_detail = state->shade_recorder_detail = nullptr;
+  state->shade_rotation_detail = nullptr;
   state->shade_has_mobile = MobileDataEnabled();
   state->shade_has_recorder = recorder::Installed() || recorder::Active();
   unsigned index = 0;
@@ -356,7 +358,8 @@ void RebuildQuickTiles(StatusState *state) {
     lv_obj_set_pos(icon, state->tile_height < 212 ? 12 : 18,
         state->tile_height < 212 ? (state->tile_height - 72) / 2 : 18);
   }
-  add(&state->shade_rotation, &state->shade_rotation_detail, LV_SYMBOL_REFRESH, "Rotation");
+  if (gRotationAvailable)
+    add(&state->shade_rotation, &state->shade_rotation_detail, LV_SYMBOL_REFRESH, "Rotation");
   add(&state->shade_flashlight, &state->shade_flashlight_detail, LV_SYMBOL_EYE_OPEN, "Flashlight");
   add(&state->shade_logcat, &state->shade_logcat_detail, LV_SYMBOL_FILE, "Logcat");
   if (state->shade_has_recorder)
@@ -729,12 +732,14 @@ void RefreshShade(StatusState *state) {
   i18n::BindLabel(state->shade_pc_detail, pc.enabled ? "On" : "Off");
   StyleTile(state->shade_pc, pc.enabled, !RecoveryDataLocked());
 
-  const bool landscape =
-      lv_display_get_rotation(lv_display_get_default()) !=
-      LV_DISPLAY_ROTATION_0;
-  i18n::BindLabel(state->shade_rotation_detail,
-                    landscape ? "Landscape" : "Portrait");
-  StyleTile(state->shade_rotation, landscape);
+  if (state->shade_rotation != nullptr) {
+    const bool landscape =
+        lv_display_get_rotation(lv_display_get_default()) !=
+        LV_DISPLAY_ROTATION_0;
+    i18n::BindLabel(state->shade_rotation_detail,
+                      landscape ? "Landscape" : "Portrait");
+    StyleTile(state->shade_rotation, landscape);
+  }
 
   const bool torch_supported = RecoveryFlashlightSupported();
   const bool torch_enabled = RecoveryFlashlightEnabled();
@@ -1172,6 +1177,10 @@ void ConfigureStatusBar(int32_t height, int32_t left_indent,
 
 int32_t StatusBarHeight() {
   return gStatusBarHeight;
+}
+
+void SetRotationAvailable(bool available) {
+  gRotationAvailable = available;
 }
 
 bool StatusBarShadeOpen() {

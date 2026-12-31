@@ -336,6 +336,7 @@ public:
                                              : LV_DISPLAY_RENDER_MODE_DIRECT);
     }
     lv_display_set_flush_cb(display_, FlushDisplay);
+    SetRotationAvailable(gpu_accelerated_);
     SyncAudioRotation();
     // GpuRenderer reshapes its LVGL texture to the rotated logical viewport;
     // the final OpenGL scanout pass applies the one required panel rotation.
@@ -2779,6 +2780,8 @@ private:
 
     if (action == Action::kToggleRotation ||
         action == Action::kToggleVideoRotation) {
+      // Only the GPU renderer turns the picture for the panel.
+      if (!self->gpu_accelerated_) return;
       self->DismissRecents();
       self->pointer_.pressed = false;
       if (self->pointer_device_ != nullptr)
