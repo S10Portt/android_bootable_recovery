@@ -94,6 +94,15 @@ extern "C" int gui_startPage(const char* page_name, int allow_commands,
   (void)stop_on_page_done;
   if (!gInitialized) return -1;
 
+  // Startup asks for this page on devices without a super partition. AERA has
+  // no such page and would run the whole UI here, so the first reboot request
+  // only ended the "page": startup went on and opened the UI again.
+  if (page_name != nullptr && std::strcmp(page_name, "system_readonly") == 0) {
+    gui_print("I:Ignoring legacy page request '%s'; AERA UI owns navigation.\n",
+              page_name);
+    return 0;
+  }
+
 #ifndef TW_OEM_BUILD
   if (allow_commands)
     aera::rpc::Channel::Setup();
