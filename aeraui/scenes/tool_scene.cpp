@@ -2509,10 +2509,12 @@ void BuildThemeTypography(Tools *state) {
     lv_obj_set_width(sample, LV_PCT(100));
     lv_label_set_long_mode(sample, LV_LABEL_LONG_WRAP);
   }
-  auto *browse_fonts = Button(state->list, "Browse fonts", [state] {
-    OpenFontBrowser(state->screen, [state] { RefreshTheme(state); });
-  });
-  lv_obj_set_size(browse_fonts, LV_PCT(100), 120);
+  if (NetworkEnabled()) {
+    auto *browse_fonts = Button(state->list, "Browse fonts", [state] {
+      OpenFontBrowser(state->screen, [state] { RefreshTheme(state); });
+    });
+    lv_obj_set_size(browse_fonts, LV_PCT(100), 120);
+  }
   ThemeReset(state, ThemeSection::kTypography);
   RestoreThemeScroll(state);
 }
@@ -3427,36 +3429,38 @@ void BuildStatusBarSettings(Tools *state) {
     RefreshBatterySettings(state);
     RefreshStatusBars();
   }, LV_EVENT_ALL, state);
-  PreferenceSection(state, "Network");
-  const auto display = RecoveryWifiStatusDisplay();
-  auto *speed_row = PreferenceEntry(state, LV_SYMBOL_WIFI, "Network speed", "", {}, true);
-  ThemeSurfaceCard(speed_row);
-  auto *speed_toggle = lv_switch_create(speed_row);
-  StyleSwitch(speed_toggle, display.show_speed);
-  OnClick(speed_row, [state, speed_toggle] {
-    auto display = RecoveryWifiStatusDisplay();
-    display.show_speed = !display.show_speed;
-    if (!RecoverySetWifiStatusDisplay(display)) {
-      Sheet(state->screen, "Setting unavailable", "This setting could not be changed.");
-      return;
-    }
+  if (NetworkEnabled()) {
+    PreferenceSection(state, "Network");
+    const auto display = RecoveryWifiStatusDisplay();
+    auto *speed_row = PreferenceEntry(state, LV_SYMBOL_WIFI, "Network speed", "", {}, true);
+    ThemeSurfaceCard(speed_row);
+    auto *speed_toggle = lv_switch_create(speed_row);
     StyleSwitch(speed_toggle, display.show_speed);
-    RefreshStatusBars();
-  });
-  auto *name_row = PreferenceEntry(state, LV_SYMBOL_WIFI, "Show network name", "", {}, true);
-  ThemeSurfaceCard(name_row);
-  auto *name_toggle = lv_switch_create(name_row);
-  StyleSwitch(name_toggle, display.show_name);
-  OnClick(name_row, [state, name_toggle] {
-    auto display = RecoveryWifiStatusDisplay();
-    display.show_name = !display.show_name;
-    if (!RecoverySetWifiStatusDisplay(display)) {
-      Sheet(state->screen, "Setting unavailable", "This setting could not be changed.");
-      return;
-    }
+    OnClick(speed_row, [state, speed_toggle] {
+      auto display = RecoveryWifiStatusDisplay();
+      display.show_speed = !display.show_speed;
+      if (!RecoverySetWifiStatusDisplay(display)) {
+        Sheet(state->screen, "Setting unavailable", "This setting could not be changed.");
+        return;
+      }
+      StyleSwitch(speed_toggle, display.show_speed);
+      RefreshStatusBars();
+    });
+    auto *name_row = PreferenceEntry(state, LV_SYMBOL_WIFI, "Show network name", "", {}, true);
+    ThemeSurfaceCard(name_row);
+    auto *name_toggle = lv_switch_create(name_row);
     StyleSwitch(name_toggle, display.show_name);
-    RefreshStatusBars();
-  });
+    OnClick(name_row, [state, name_toggle] {
+      auto display = RecoveryWifiStatusDisplay();
+      display.show_name = !display.show_name;
+      if (!RecoverySetWifiStatusDisplay(display)) {
+        Sheet(state->screen, "Setting unavailable", "This setting could not be changed.");
+        return;
+      }
+      StyleSwitch(name_toggle, display.show_name);
+      RefreshStatusBars();
+    });
+  }
   auto *sysinfo = PreferenceEntry(state, LV_SYMBOL_SETTINGS, "SysInfo", "",
                                   [state] { Open(state, Action::kTemperatures); });
   ThemeSurfaceCard(sysinfo);
@@ -3476,7 +3480,7 @@ void RefreshPcConnection(Tools *state) {
   const std::string address = !pc.enabled ? i18n::Translate("Off") :
       pc.ip_address.empty() ? i18n::Translate("Not connected") :
       pc.address == pc.ip_address ? pc.address : pc.address + "\n" + pc.ip_address;
-  lv_label_set_text(state->pc_address, address.c_str());
+  if (state->pc_address) lv_label_set_text(state->pc_address, address.c_str());
   lv_label_set_text(state->pc_certificate, pc.enabled ? pc.certificate.c_str() : "");
   lv_obj_update_layout(state->pc_details);
   lv_obj_set_y(state->pc_forget,
@@ -3552,9 +3556,11 @@ void BuildPcConnection(Tools *state) {
   command(usb, "adb -d forward tcp:8443 tcp:443", LV_SYMBOL_RIGHT);
   detail(usb, "Open in your browser", &lv_font_montserrat_24, kMuted);
   command(usb, "https://localhost:8443", LV_SYMBOL_RIGHT);
-  auto *wifi = section("Wi-Fi");
-  detail(wifi, "Open in your browser", &lv_font_montserrat_24, kMuted);
-  state->pc_address = command(wifi, "", LV_SYMBOL_RIGHT);
+  if (WifiEnabled()) {
+    auto *wifi = section("Wi-Fi");
+    detail(wifi, "Open in your browser", &lv_font_montserrat_24, kMuted);
+    state->pc_address = command(wifi, "", LV_SYMBOL_RIGHT);
+  }
   auto *certificate = section("SHA-256");
   state->pc_certificate = detail(certificate, "", &lv_font_montserrat_24, kMuted);
   state->pc_forget = Button(state->list, "Forget remembered computers", [state] {
@@ -3725,6 +3731,8 @@ void BuildMenu(Tools *state) {
   size_t visible_index = 0;
   for (const auto item : items) {
     if (item.action == Action::kRootManager && !root::Enabled()) continue;
+    if ((item.action == Action::kWifi || item.action == Action::kNas) &&
+        !NetworkEnabled()) continue;
     const size_t i = visible_index++;
     const bool reboot = item.action == Action::kOpenReboot;
     const bool about = item.action == Action::kAbout;

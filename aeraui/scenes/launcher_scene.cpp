@@ -481,7 +481,9 @@ void BuildHomeScene(lv_obj_t *screen, ActionCallback callback, void *context) {
     auto *title = Label(empty, "Build AERA your way", &lv_font_montserrat_48, kText);
     lv_obj_set_pos(title, 42, 48);
     auto *copy = Label(empty,
-        "Install the browser now. Audio and GPU extensions can follow without growing recovery.img.",
+        NetworkEnabled()
+            ? "Install the browser now. Audio and GPU extensions can follow without growing recovery.img."
+            : "No plugins installed.",
         &lv_font_montserrat_24, kMuted);
     lv_obj_set_pos(copy, 42, 120);
     lv_obj_set_width(copy, page_width - 132);

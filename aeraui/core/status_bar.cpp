@@ -348,7 +348,8 @@ void RebuildQuickTiles(StatusState *state) {
     lv_obj_add_event_cb(*tile, TileClicked, LV_EVENT_CLICKED, state);
     ++index;
   };
-  add(&state->shade_wifi, &state->shade_wifi_detail, LV_SYMBOL_WIFI, "Wi-Fi");
+  if (WifiEnabled())
+    add(&state->shade_wifi, &state->shade_wifi_detail, LV_SYMBOL_WIFI, "Wi-Fi");
   if (state->shade_has_mobile) {
     add(&state->shade_mobile, &state->shade_mobile_detail, "", "Mobile data");
     auto *icon = widgets::NetworkModeIcon(state->shade_mobile, true, 48);
@@ -602,15 +603,20 @@ void BuildShade(StatusState *state) {
   // leaving a large, visually empty footer below it.  Deriving the position
   // from the actual shade height also keeps it consistent across devices.
   const int shortcut_gap = 24;
-  const int shortcut_width = (content_width - shortcut_gap * 2) / 3;
-  AddShortcut(state, offset, shortcut_y, shortcut_width,
-              LV_SYMBOL_WIFI "  Network", Action::kWifi);
-  AddShortcut(state, offset + shortcut_width + shortcut_gap, shortcut_y,
-              shortcut_width, LV_SYMBOL_SETTINGS "  Preferences",
-              Action::kPreferences);
-  AddShortcut(state, offset + (shortcut_width + shortcut_gap) * 2, shortcut_y,
-              shortcut_width, LV_SYMBOL_REFRESH "  Check updates",
-              Action::kCheckUpdates);
+  if (NetworkEnabled()) {
+    const int shortcut_width = (content_width - shortcut_gap * 2) / 3;
+    AddShortcut(state, offset, shortcut_y, shortcut_width,
+                LV_SYMBOL_WIFI "  Network", Action::kWifi);
+    AddShortcut(state, offset + shortcut_width + shortcut_gap, shortcut_y,
+                shortcut_width, LV_SYMBOL_SETTINGS "  Preferences",
+                Action::kPreferences);
+    AddShortcut(state, offset + (shortcut_width + shortcut_gap) * 2, shortcut_y,
+                shortcut_width, LV_SYMBOL_REFRESH "  Check updates",
+                Action::kCheckUpdates);
+  } else {
+    AddShortcut(state, offset, shortcut_y, content_width,
+                LV_SYMBOL_SETTINGS "  Preferences", Action::kPreferences);
+  }
   auto *handle = lv_obj_create(state->sheet);
   NoScroll(handle);
   lv_obj_set_size(handle, 190, 12);
@@ -711,7 +717,7 @@ void RefreshShade(StatusState *state) {
     wifi_detail = "Working…";
   else
     wifi_detail = wifi.enabled ? "On" : "Off";
-  i18n::BindLabel(state->shade_wifi_detail, wifi_detail.c_str());
+  if (state->shade_wifi_detail) i18n::BindLabel(state->shade_wifi_detail, wifi_detail.c_str());
   StyleTile(state->shade_wifi, wifi.enabled, wifi.supported && !wifi.busy);
   if (state->shade_mobile) {
     const auto mobile = RecoveryMobileStatus();

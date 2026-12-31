@@ -46,6 +46,14 @@ func aeraMobileDataFlags(ctx android.BaseContext) []string {
 	return []string{"-DAERA_ENABLE_MOBILE_DATA=" + value}
 }
 
+func aeraWlanFlags(ctx android.BaseContext) []string {
+	value := "0"
+	if getMakeVars(ctx, "OF_ENABLE_WLAN") == "1" {
+		value = "1"
+	}
+	return []string{"-DAERA_ENABLE_WLAN=" + value}
+}
+
 func aeraEfispFlags(ctx android.BaseContext) []string {
 	value := "0"
 	if getMakeVars(ctx, "AERA_ENABLE_EFISP") == "1" {
@@ -65,6 +73,7 @@ func aeraFingerprintFlags(ctx android.BaseContext) []string {
 func globalFlags(ctx android.BaseContext) []string {
 	cflags := aeraRootManagerFlags(ctx)
 	cflags = append(cflags, aeraMobileDataFlags(ctx)...)
+	cflags = append(cflags, aeraWlanFlags(ctx)...)
 	cflags = append(cflags, aeraEfispFlags(ctx)...)
 	cflags = append(cflags, aeraFingerprintFlags(ctx)...)
 	if getMakeVars(ctx, "AB_OTA_UPDATER") == "true" {
@@ -146,6 +155,7 @@ func aeraHostDefaultsFactory() android.Module {
 func aeraUiDefaults(ctx android.BaseContext) []string {
 	flags := append(aeraUiLanguageFlags(ctx), aeraRootManagerFlags(ctx)...)
 	flags = append(flags, aeraMobileDataFlags(ctx)...)
+	flags = append(flags, aeraWlanFlags(ctx)...)
 	flags = append(flags, aeraEfispFlags(ctx)...)
 	return append(flags, aeraFingerprintFlags(ctx)...)
 }

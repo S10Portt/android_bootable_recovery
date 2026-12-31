@@ -39,7 +39,9 @@ struct State {
   lv_obj_t *toggle = nullptr;
   lv_obj_t *update_all = nullptr;
   lv_obj_t *back = nullptr;
-  View view = View::kStore;
+  // The store and its updates need a network. Packages can still be installed
+  // from Files, so the installed list stays.
+  View view = NetworkEnabled() ? View::kStore : View::kInstalled;
   unsigned category_index = 0;
   std::string query;
   std::string detail_id;
@@ -375,7 +377,7 @@ void Render(State *state) {
     else lv_obj_remove_flag(object, LV_OBJ_FLAG_HIDDEN);
   };
   for (int i = 0; i < 3; ++i) {
-    hidden(state->tabs[i], detail);
+    hidden(state->tabs[i], detail || !NetworkEnabled());
     lv_obj_set_style_bg_color(state->tabs[i], kMainPanel, 0);
     lv_obj_set_style_bg_color(state->tabs[i], kMainPanel, LV_STATE_PRESSED);
     lv_obj_set_style_border_width(state->tabs[i], static_cast<int>(state->view) == i ? 2 : 0, 0);
@@ -387,7 +389,7 @@ void Render(State *state) {
   hidden(state->automatic, !updates_view);
   hidden(state->update_all, !updates_view);
   hidden(state->back, !detail);
-  hidden(state->scene.refresh, detail);
+  hidden(state->scene.refresh, detail || !NetworkEnabled());
   hidden(state->clear_search, state->query.empty());
   hidden(state->search, detail || updates_view);
   lv_obj_set_style_border_width(state->search, state->query.empty() ? 0 : 2, 0);
@@ -609,7 +611,7 @@ PluginScene BuildPluginScene(lv_obj_t *screen, ActionCallback callback, void *co
   state->update_all = StoreButton(screen, "Update all", [state] { Request(state, plugins::Job::kUpdateAll); }, true);
   lv_obj_set_pos(state->update_all, 80 + (width + 24) / 2, top + 138);
   lv_obj_set_size(state->update_all, (width - 24) / 2, 116);
-  state->scene.status = Label(screen, RecoveryNetworkConnected() ? "Ready" : "Offline", &lv_font_montserrat_24, kMuted);
+  state->scene.status = Label(screen, RecoveryNetworkConnected() || !NetworkEnabled() ? "Ready" : "Offline", &lv_font_montserrat_24, kMuted);
   lv_obj_set_pos(state->scene.status, 80, top + 282);
   lv_obj_set_width(state->scene.status, width);
   lv_label_set_long_mode(state->scene.status, LV_LABEL_LONG_MODE_DOTS);

@@ -27,6 +27,16 @@ inline constexpr bool MobileDataEnabled() {
   return false;
 #endif
 }
+// Builds without AERA_ENABLE_WLAN have no Wi-Fi stack, so the UI leaves out
+// everything that would need it.
+inline constexpr bool WifiEnabled() {
+#if defined(OF_ENABLE_WLAN) || (defined(AERA_ENABLE_WLAN) && AERA_ENABLE_WLAN == 1)
+  return true;
+#else
+  return false;
+#endif
+}
+inline constexpr bool NetworkEnabled() { return WifiEnabled() || MobileDataEnabled(); }
 inline constexpr const char *ConnectivityTitle() { return MobileDataEnabled() ? "Network" : "Wi-Fi"; }
 struct MobileSim {
   int slot=0,retries=-1;
