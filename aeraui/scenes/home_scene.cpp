@@ -583,7 +583,7 @@ void StartWork(Files* state, const char* title, const file_manager::Request& req
       LV_EVENT_ALL, state);
 
   const bool landscape = Landscape(state->screen);
-  const int width = landscape ? 1760 : 1240;
+  const int width = landscape ? 1760 : std::min(1240, SheetWidth(state->screen));
   const int height = landscape ? 760 : 900;
   auto* panel = lv_obj_create(overlay);
   Panel(panel, 44, kMainSheet);
@@ -2254,13 +2254,27 @@ void FileRow(Files* state, int y, const Entry& entry, bool alternate) {
                                            : metrics.text_x + 54;
   SingleLineLabel(name, width - text_margin, metrics.name_font);
   const std::string detail = state->search_mode ? Parent(entry.path) : EntryDetail(entry);
-  auto* copy = Label(row, detail.c_str(), metrics.detail_font, kMuted);
-  lv_obj_set_pos(copy, metrics.text_x, metrics.detail_y);
   int detail_width = width - text_margin;
   const bool clock24 = RecoveryPreference(Preference::kClock24);
   const std::string modified = EntryModifiedDate(entry, clock24);
+  const lv_font_t* detail_font = metrics.detail_font;
+  if (!modified.empty() && ScreenWidth(state->screen) < DisplayTransform::kDesignWidth) {
+    // Size, type and date share one line. On a narrow screen use the largest
+    // text that shows all of them instead of cutting off the type.
+    const std::string line = detail + modified;
+    for (const lv_font_t* candidate : {metrics.detail_font, &lv_font_montserrat_32,
+                                       &lv_font_montserrat_28, &lv_font_montserrat_24}) {
+      lv_point_t measured{};
+      lv_text_get_size(&measured, line.c_str(), UiFont(candidate), 0, 0,
+                       LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      detail_font = candidate;
+      if (measured.x + 44 <= detail_width) break;
+    }
+  }
+  auto* copy = Label(row, detail.c_str(), detail_font, kMuted);
+  lv_obj_set_pos(copy, metrics.text_x, metrics.detail_y);
   if (!modified.empty()) {
-    const lv_font_t* date_font = UiFont(metrics.detail_font);
+    const lv_font_t* date_font = UiFont(detail_font);
     lv_point_t measured{};
     lv_text_get_size(&measured, modified.c_str(), date_font, 0, 0,
                     LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -2277,7 +2291,7 @@ void FileRow(Files* state, int y, const Entry& entry, bool alternate) {
     lv_obj_set_style_text_line_space(date, 0, 0);
     lv_obj_set_style_text_color(date, kDim, 0);
   }
-  SingleLineLabel(copy, detail_width, metrics.detail_font);
+  SingleLineLabel(copy, detail_width, detail_font);
   if (state->selecting) {
     if (selected) {
       auto* mark = Label(row, LV_SYMBOL_OK, metrics.icon_font, kAccent);
@@ -3058,6 +3072,18 @@ static void BuildFilesSurface(lv_obj_t *screen, ActionCallback callback, void *c
       FitButtonLabel(button);
     }
   }
+  if (!landscape && toolbar_span < kToolbarBaseWidth) {
+    // These two buttons carry words. Use almost their full width before the
+    // text is made smaller.
+    for (auto* button : {storage, root}) {
+      lv_obj_update_layout(button);
+      auto* name = lv_obj_get_child(button, 0);
+      FitLabelToLines(name, lv_obj_get_width(button) - 20, 1,
+                      {&lv_font_montserrat_32, &lv_font_montserrat_28,
+                       &lv_font_montserrat_24, &lv_font_montserrat_20});
+      lv_obj_center(name);
+    }
+  }
 
   state->path_label = Label(screen, "", path_font, kText);
   lv_obj_set_pos(state->path_label, landscape ? 1460 : 80,
@@ -3075,7 +3101,7 @@ static void BuildFilesSurface(lv_obj_t *screen, ActionCallback callback, void *c
   // The file surface reaches the physical bottom. Navigation is a foreground
   // overlay, while bottom padding keeps the final entry scrollable above it.
   state->list = Scroll(screen, landscape ? 500 : 826,
-                       landscape ? 940 : 2342);
+                       landscape ? 940 : 2342 - MissingHeight(screen));
   lv_obj_set_style_pad_bottom(state->list, landscape ? 190 : 242, 0);
   if (!state->picking) Navigation(screen, Action::kNone, callback, context);
   Populate(state);

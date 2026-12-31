@@ -1291,7 +1291,9 @@ public:
     auto *panel = lv_obj_create(overlay);
     design::Panel(panel, 52, design::kMainSheet);
     lv_obj_set_style_bg_opa(panel, LV_OPA_90, 0);
-    lv_obj_set_size(panel, landscape ? 2100 : 1180, landscape ? 620 : 780);
+    const int panel_width = landscape ? 2100
+        : std::min(1180, widgets::ScreenWidth(overlay) - 80);
+    lv_obj_set_size(panel, panel_width, landscape ? 620 : 780);
     lv_obj_center(panel);
     lv_obj_set_style_border_width(panel, 1, 0);
     lv_obj_set_style_border_color(panel, design::kMainLine, 0);
@@ -1324,14 +1326,14 @@ public:
       const int columns = landscape ? 4 : 2;
       const int column = static_cast<int>(index) % columns;
       const int row = static_cast<int>(index) / columns;
-      const int button_width = landscape ? 470 : 518;
+      const int button_width = landscape ? 470 : (panel_width - 144) / 2;
       const int button_height = landscape ? 330 : 226;
       auto *button = lv_button_create(panel);
       design::Panel(button, 34,
                     destination.action == Action::kPowerOff
                         ? design::kRedSoft : design::kMainPanel);
       design::Interactive(button, design::kMainSelected);
-      lv_obj_set_pos(button, 52 + column * (landscape ? 494 : 542),
+      lv_obj_set_pos(button, 52 + column * (button_width + 24),
                      190 + row * 246);
       lv_obj_set_size(button, button_width, button_height);
       widgets::OnClick(button, [this, destination] {
@@ -3337,13 +3339,16 @@ private:
       }
     }, LV_EVENT_DELETE, this);
     auto *panel = lv_obj_create(overlay); Panel(panel, 36, kMainSheet);
-    lv_obj_set_size(panel, std::min(1280, static_cast<int>(lv_obj_get_width(screen)) - 80), 820);
+    const int panel_width = std::min(1280, static_cast<int>(lv_obj_get_width(screen)) - 80);
+    const int inner_width = panel_width - 120;
+    const int button_width = (inner_width - 20) / 2;
+    lv_obj_set_size(panel, panel_width, 820);
     lv_obj_center(panel);
     auto *title = Label(panel, "Allow this computer?", &lv_font_montserrat_40, kText);
-    lv_obj_set_pos(title, 40, 34); lv_obj_set_width(title, 1160);
-    FitLabelToLines(title, 1160, 2, {&lv_font_montserrat_40, &lv_font_montserrat_36});
+    lv_obj_set_pos(title, 40, 34); lv_obj_set_width(title, inner_width);
+    FitLabelToLines(title, inner_width, 2, {&lv_font_montserrat_40, &lv_font_montserrat_36});
     auto *name = Label(panel, request.name.c_str(), &lv_font_montserrat_36, kAccent);
-    lv_obj_set_pos(name, 40, 158); lv_obj_set_width(name, 1160);
+    lv_obj_set_pos(name, 40, 158); lv_obj_set_width(name, inner_width);
     lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
     std::string fingerprint;
     for (size_t i = 0; i < request.fingerprint.size(); i += 4) {
@@ -3351,16 +3356,16 @@ private:
       fingerprint += request.fingerprint.substr(i, 4);
     }
     auto *key = Label(panel, fingerprint.c_str(), &lv_font_montserrat_24, kMuted);
-    lv_obj_set_pos(key, 40, 240); lv_obj_set_width(key, 1160);
+    lv_obj_set_pos(key, 40, 240); lv_obj_set_width(key, inner_width);
     auto *description = Label(panel, "Transfer and install ZIPs and images from your computer",
                              &lv_font_montserrat_28, kText);
     lv_obj_set_pos(description, 40, 352);
-    FitLabelToLines(description, 1160, 2, {&lv_font_montserrat_28, &lv_font_montserrat_24});
+    FitLabelToLines(description, inner_width, 2, {&lv_font_montserrat_28, &lv_font_montserrat_24});
     auto *remember = lv_checkbox_create(panel);
     lv_checkbox_set_text(remember, i18n::Translate("Remember this computer"));
     lv_obj_set_style_text_font(remember, UiFont(&lv_font_montserrat_36), 0);
     lv_obj_set_style_text_color(remember, kText, 0);
-    lv_obj_set_pos(remember, 40, 488); lv_obj_set_size(remember, 1160, 124);
+    lv_obj_set_pos(remember, 40, 488); lv_obj_set_size(remember, inner_width, 124);
     lv_obj_set_style_pad_all(remember, 24, 0);
     lv_obj_set_style_pad_column(remember, 24, 0);
     lv_obj_set_style_bg_opa(remember, LV_OPA_COVER, 0);
@@ -3379,12 +3384,12 @@ private:
     auto *deny = Button(panel, "Deny", [request, overlay] {
       aera::pc::ResolveConnection(request.id, false, false); lv_obj_delete_async(overlay);
     });
-    lv_obj_set_pos(deny, 40, 658); lv_obj_set_size(deny, 570, 110);
+    lv_obj_set_pos(deny, 40, 658); lv_obj_set_size(deny, button_width, 110);
     auto *allow = Button(panel, "Allow", [request, remember, overlay] {
       aera::pc::ResolveConnection(request.id, true, lv_obj_has_state(remember, LV_STATE_CHECKED));
       lv_obj_delete_async(overlay);
     }, true);
-    lv_obj_set_pos(allow, 630, 658); lv_obj_set_size(allow, 570, 110);
+    lv_obj_set_pos(allow, 60 + button_width, 658); lv_obj_set_size(allow, button_width, 110);
   }
 
   bool DeferForPluginCatalog(std::function<void()> resume) {

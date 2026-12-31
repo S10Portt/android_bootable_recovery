@@ -37,6 +37,11 @@ Keep the width and height in the same proportion as the panel, otherwise the
 picture is stretched. `AERA_SCREEN_W` is optional: without it the UI is the
 usual 1440 px wide.
 
+A smaller size makes everything on the screen larger. `AERA_SCREEN_W := 900` and
+`AERA_SCREEN_H := 1900` give a 1200 x 2533 UI, which is 1.2 times as large on a
+19:9 panel. The pages are checked down to 1108 x 2338. The status-bar values are
+in the pixels of the resulting UI, so scale them together with its width.
+
 `export AERA_DEFAULT_TEXT_SIZE=3` in `vendorsetup.sh` selects the text size used
 until one is saved: 0 Compact, 1 Standard (default), 2 Comfortable, 3 Spacious.
 

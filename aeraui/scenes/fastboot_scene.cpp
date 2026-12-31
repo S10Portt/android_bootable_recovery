@@ -282,11 +282,10 @@ lv_obj_t *BrandLayer(lv_obj_t *parent, const lv_image_dsc_t *source,
   return layer;
 }
 
-void FastbootMark(lv_obj_t *parent, bool landscape) {
+void FastbootMark(lv_obj_t *parent, bool landscape, int text_top) {
   const int scale = landscape ? 170 : 230;
   const int width = assets::kAeraBrandWidth * scale / LV_SCALE_NONE;
   const int height = 500 * scale / LV_SCALE_NONE;
-  const int text_top = landscape ? 430 : 760;
   const int y = (text_top - height) / 2;
 
   auto *crop = lv_obj_create(parent);
@@ -506,28 +505,30 @@ void BuildFastbootScene(lv_obj_t *screen, ActionCallback callback,
   Panel(hero, 52, kMainSheet);
   lv_obj_set_pos(hero, 64, landscape ? 330 : 430);
   const int page_width = PageWidth(screen);
+  // A short portrait screen gets a smaller gap around the logo.
+  const int lift = std::min(240, MissingHeight(screen));
   lv_obj_set_size(hero, landscape ? 1400 : page_width,
-                  landscape ? 760 : 1160);
+                  landscape ? 760 : 1160 - lift);
   lv_obj_set_style_border_width(hero, 1, 0);
   lv_obj_set_style_border_color(hero, kMainLine, 0);
   lv_obj_set_style_border_opa(hero, LV_OPA_50, 0);
 
-  FastbootMark(hero, landscape);
+  FastbootMark(hero, landscape, landscape ? 430 : 760 - lift);
 
   auto *ready = Label(hero, "Ready for fastboot commands",
                       &lv_font_montserrat_48, kText);
-  lv_obj_align(ready, LV_ALIGN_TOP_MID, 0, landscape ? 430 : 760);
+  lv_obj_align(ready, LV_ALIGN_TOP_MID, 0, landscape ? 430 : 760 - lift);
   auto *detail = Label(
       hero, ReadyDetail().c_str(),
       &lv_font_montserrat_24, kMuted);
   lv_obj_set_width(detail, landscape ? 1120 : page_width - 152);
   lv_obj_set_style_text_align(detail, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(detail, LV_ALIGN_TOP_MID, 0, landscape ? 514 : 862);
+  lv_obj_align(detail, LV_ALIGN_TOP_MID, 0, landscape ? 514 : 862 - lift);
   g_transport_pill.detail = detail;
 
   auto *progress = lv_bar_create(hero);
   lv_obj_set_size(progress, landscape ? 1080 : page_width - 192, 24);
-  lv_obj_align(progress, LV_ALIGN_TOP_MID, 0, landscape ? 640 : 1010);
+  lv_obj_align(progress, LV_ALIGN_TOP_MID, 0, landscape ? 640 : 1010 - lift);
   lv_bar_set_range(progress, 0, 100);
   lv_obj_set_style_radius(progress, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_color(progress, kInset, LV_PART_MAIN);
@@ -538,7 +539,7 @@ void BuildFastbootScene(lv_obj_t *screen, ActionCallback callback,
   lv_bar_set_value(progress, 0, LV_ANIM_OFF);
   lv_obj_add_flag(progress, LV_OBJ_FLAG_HIDDEN);
   auto *percent = Label(hero, "0%", &lv_font_montserrat_24, kMutedStrong);
-  lv_obj_align(percent, LV_ALIGN_TOP_MID, 0, landscape ? 680 : 1052);
+  lv_obj_align(percent, LV_ALIGN_TOP_MID, 0, landscape ? 680 : 1052 - lift);
   lv_obj_add_flag(percent, LV_OBJ_FLAG_HIDDEN);
 
   g_view = {screen, ready, detail, progress, percent};
@@ -556,10 +557,12 @@ void BuildFastbootScene(lv_obj_t *screen, ActionCallback callback,
 
   auto *actions = lv_obj_create(screen);
   Clear(actions);
-  lv_obj_set_pos(actions, landscape ? 1510 : 64,
-                 landscape ? 330 : 1640);
+  const int actions_y = landscape ? 330 : 1640 - lift;
+  // Portrait: end above the warning at the bottom of the screen.
+  lv_obj_set_pos(actions, landscape ? 1510 : 64, actions_y);
   lv_obj_set_size(actions, landscape ? 1594 : page_width,
-                  landscape ? 1050 : 1384);
+                  landscape ? 1050 : std::min(1384,
+                      static_cast<int>(lv_obj_get_height(screen)) - 136 - actions_y));
 
   {
     const std::string connect = fastboot_wifi.connect_command.empty()

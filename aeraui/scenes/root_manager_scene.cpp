@@ -462,7 +462,7 @@ void BuildRootManagerScene(lv_obj_t *screen, ActionCallback callback, void *cont
   Header(screen, "Root Manager", "Kernel patching and module control, powered by ksud.",
          callback, context);
   const bool landscape = Landscape(screen);
-  state->list = Scroll(screen, landscape ? 340 : 452, landscape ? 1040 : 2320);
+  state->list = Scroll(screen, landscape ? 340 : 452, landscape ? 1040 : FitHeight(screen, 452, 2320));
   // Width of the cards below. Landscape keeps its fixed width.
   const int list_width = landscape ? 1312 : PageWidth(screen);
 

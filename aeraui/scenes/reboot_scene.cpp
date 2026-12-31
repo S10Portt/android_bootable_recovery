@@ -171,8 +171,9 @@ void BuildRebootScene(lv_obj_t *screen, ActionCallback callback, void *context) 
     {LV_SYMBOL_SETTINGS, "Bootloader", "Restart in hardware fastboot mode", Action::kRebootBootloader},
     {LV_SYMBOL_USB, "Fastbootd", "Userspace fastboot for logical partitions", Action::kRebootFastbootd},
     {LV_SYMBOL_POWER, "Power off", "Turn off the device", Action::kPowerOff}}};
-  auto *list = Scroll(screen, landscape ? 392 : (has_slots ? 948 : 510),
-                      landscape ? 820 : 1730);
+  const int list_y = landscape ? 392 : (has_slots ? 948 : 510);
+  auto *list = Scroll(screen, list_y,
+                      landscape ? 820 : FitHeight(screen, list_y, 1730));
   if (landscape) {
     lv_obj_set_x(list, has_slots ? 1436 : 64);
     lv_obj_set_width(list, has_slots ? 1668 : 3040);

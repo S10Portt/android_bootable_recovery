@@ -209,8 +209,10 @@ void Contributor(lv_obj_t *parent, int x, int y, int width,
   lv_label_set_long_mode(person, LV_LABEL_LONG_DOT);
   auto *work = Label(card, role, &lv_font_montserrat_24, kMuted);
   lv_obj_set_pos(work, 216, 124);
-  lv_obj_set_width(work, width - 250);
-  lv_label_set_long_mode(work, LV_LABEL_LONG_WRAP);
+  // One line only: a second one would run into the accent line below.
+  FitLabelToLines(work, width - 250, 1,
+                  {&lv_font_montserrat_24, &lv_font_montserrat_20,
+                   &lv_font_montserrat_18});
 
   auto *accent = lv_obj_create(card);
   Clear(accent);
@@ -332,7 +334,7 @@ void BuildAboutScene(lv_obj_t *screen, ActionCallback callback, void *context) {
          callback, context);
   const bool landscape = Landscape(screen);
   auto *content = Scroll(screen, landscape ? 330 : 446,
-                         landscape ? 900 : 2440);
+                         landscape ? 900 : FitHeight(screen, 446, 2440));
   lv_obj_set_style_pad_bottom(content, 40, 0);
 
   const std::string version = OrUnknown(RecoveryVersion());

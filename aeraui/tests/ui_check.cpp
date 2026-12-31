@@ -783,13 +783,16 @@ int main(int argc,char **argv) {
   };
   auto *screen=lv_screen_active();
   if (!strcmp(argv[1], "--wide-layout")) {
-    const std::array<std::pair<int, int>, 4> resolutions{{
-        {1440, 3168}, {1980, 3168}, {2160, 3840}, {2560, 3200}}};
+    const std::array<std::pair<int, int>, 7> resolutions{{
+        {1108, 2338}, {1200, 2533}, {1440, 3040}, {1440, 3168}, {1980, 3168}, {2160, 3840}, {2560, 3200}}};
     frame.resize(3840 * 3840 * 4);
     lv_display_set_buffers(display, frame.data(), nullptr, frame.size(), LV_DISPLAY_RENDER_MODE_DIRECT);
     int reboot_cases = 0, page_cases = 0;
     for (auto resolution : resolutions) for (bool landscape : {false, true})
     for (int size : {0, 1, 2, 3}) {
+      // The landscape pages have a fixed width. Devices with a smaller UI have no
+      // GPU renderer and therefore no rotation.
+      if (landscape && resolution.second < 3168) continue;
       const int width = landscape ? resolution.second : resolution.first;
       const int height = landscape ? resolution.first : resolution.second;
       lv_display_set_resolution(display, width, height);

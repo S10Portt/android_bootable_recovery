@@ -90,7 +90,8 @@ void BuildSideloadScene(lv_obj_t *screen, ActionCallback callback,
   lv_obj_set_pos(guide, landscape ? 1560 : 64,
                  landscape ? 340 : 1080);
   const int guide_width = landscape ? 1544 : PageWidth(screen);
-  lv_obj_set_size(guide, guide_width, landscape ? 820 : 1330);
+  const int guide_height = landscape ? 820 : FitHeight(screen, 1080, 1330);
+  lv_obj_set_size(guide, guide_width, guide_height);
   lv_obj_set_style_border_width(guide, 1, 0);
   lv_obj_set_style_border_color(guide, kMainLine, 0);
   lv_obj_set_style_border_opa(guide, LV_OPA_30, 0);
@@ -125,7 +126,7 @@ void BuildSideloadScene(lv_obj_t *screen, ActionCallback callback,
       guide, LV_SYMBOL_USB "  Start ADB sideload",
       [callback, context] { callback(Action::kStartSideload, context); },
       true);
-  lv_obj_set_pos(start, 36, landscape ? 658 : 1120);
+  lv_obj_set_pos(start, 36, landscape ? 658 : std::min(1120, guide_height - 178));
   lv_obj_set_size(start, command_width, 132);
 
   AnimateEnter(summary, 30, 20);

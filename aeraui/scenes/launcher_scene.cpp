@@ -466,7 +466,7 @@ void BuildHomeScene(lv_obj_t *screen, ActionCallback callback, void *context) {
   lv_obj_set_style_text_letter_space(extensions, 3, 0);
   lv_obj_set_pos(extensions, 80, 1320);
   const bool icon_grid = grid_columns >= 4;
-  const int grid_height = grid_columns == 5 ? 1320 : 1050;
+  const int grid_height = FitHeight(screen, 1378, grid_columns == 5 ? 1320 : 1050);
   const int tile_height = grid_columns == 4 ? 250 : grid_columns == 5 ? 240 : 318;
   if (!installed.empty()) {
     BuildHomePluginGrid(screen, installed,

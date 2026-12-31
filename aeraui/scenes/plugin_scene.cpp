@@ -623,7 +623,7 @@ PluginScene BuildPluginScene(lv_obj_t *screen, ActionCallback callback, void *co
   lv_obj_set_style_bg_color(state->scene.progress, kMainPanel, LV_PART_MAIN);
   lv_obj_set_style_bg_color(state->scene.progress, kAccent, LV_PART_INDICATOR);
   lv_obj_add_flag(state->scene.progress, LV_OBJ_FLAG_HIDDEN);
-  state->scene.list = Scroll(screen, 820, 1600);
+  state->scene.list = Scroll(screen, 820, Landscape(screen) ? 1600 : FitHeight(screen, 820, 1600));
   lv_obj_set_style_pad_bottom(state->scene.list, 28, 0);
   lv_obj_set_scrollbar_mode(state->scene.list, LV_SCROLLBAR_MODE_AUTO);
   Navigation(screen, Action::kNone, callback, context);

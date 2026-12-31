@@ -1164,7 +1164,7 @@ NasScene BuildNasScene(lv_obj_t *screen, ActionCallback callback,
   lv_obj_set_pos(caption, landscape ? 1580 : 80,
                  landscape ? 306 : 826);
   state->scene.list = Scroll(screen, landscape ? 350 : 880,
-                             landscape ? 900 : 1964);
+                             landscape ? 900 : FitHeight(screen, 880, 1964));
   if (landscape) {
     lv_obj_set_x(state->scene.list, 1560);
     lv_obj_set_width(state->scene.list, 1544);

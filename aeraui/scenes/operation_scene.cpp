@@ -374,7 +374,9 @@ void ShowTechnicalLog(lv_obj_t *screen) {
   Panel(sheet, 44, kMainSheet);
   const bool landscape = Landscape(screen);
   const int sheet_width = landscape ? 2200 : SheetWidth(screen);
-  lv_obj_set_size(sheet, sheet_width, landscape ? 1250 : 2550);
+  const int sheet_height = landscape ? 1250
+      : std::min(2550, static_cast<int>(lv_obj_get_height(screen)) - 80);
+  lv_obj_set_size(sheet, sheet_width, sheet_height);
   lv_obj_align(sheet, LV_ALIGN_CENTER, 0, 0);
   lv_obj_set_style_border_width(sheet, 1, 0);
   lv_obj_set_style_border_color(sheet, kMainLine, 0);
@@ -389,7 +391,7 @@ void ShowTechnicalLog(lv_obj_t *screen) {
   Clear(area);
   lv_obj_set_pos(area, 48, 190);
   lv_obj_set_size(area, landscape ? 2104 : sheet_width - 96,
-                  landscape ? 820 : 2110);
+                  landscape ? 820 : sheet_height - 440);
   lv_obj_add_flag(area, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_scroll_dir(area, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(area, LV_SCROLLBAR_MODE_ACTIVE);
@@ -405,7 +407,7 @@ void ShowTechnicalLog(lv_obj_t *screen) {
 
   auto *close = Button(sheet, "Back to operation",
                        [overlay] { lv_obj_delete_async(overlay); }, true);
-  lv_obj_set_pos(close, 48, landscape ? 1060 : 2342);
+  lv_obj_set_pos(close, 48, landscape ? 1060 : sheet_height - 208);
   lv_obj_set_size(close, landscape ? 2104 : sheet_width - 96, 136);
   AnimateEnter(sheet, 0, 36);
 }
@@ -694,9 +696,11 @@ OperationScene BuildJobScene(lv_obj_t *screen, const JobRequest &request,
   lv_label_set_long_mode(result.destination, LV_LABEL_LONG_DOT);
 
   const int activity_y = landscape ? 340 : 1230;
-  const int activity_height = installer
-      ? (landscape ? 850 : 1230)
-      : (landscape ? 850 : result.payload_parallel ? 1120 : 600);
+  // Leave room for the Done or Cancel button below, which ends 130 px above the
+  // bottom edge.
+  const int activity_height = landscape ? 850 : std::min(
+      installer ? 1230 : result.payload_parallel ? 1120 : 600,
+      static_cast<int>(lv_obj_get_height(screen)) - activity_y - 130 - 150 - 36);
   auto *activity_card = lv_obj_create(screen);
   result.activity_panel = activity_card;
   Panel(activity_card, 40, kMainSheet);
@@ -737,9 +741,10 @@ OperationScene BuildJobScene(lv_obj_t *screen, const JobRequest &request,
     lv_label_set_long_mode(result.activity_summary, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_line_space(result.activity_summary, line_space, 0);
 
-    const int row_height = landscape ? 118 : 184;
     const int row_gap = landscape ? 12 : 18;
     const int row_top = landscape ? 90 : 106;
+    const int row_height = landscape ? 118
+        : std::min(184, (activity_height - 200 - row_top) / 4 - row_gap);
     const int row_width = activity_inner;
     for (int i = 0; i < 4; ++i) {
       result.steps[i] = lv_obj_create(activity_card);
@@ -774,6 +779,12 @@ OperationScene BuildJobScene(lv_obj_t *screen, const JobRequest &request,
       lv_obj_set_width(result.step_states[i], 220);
       lv_obj_set_style_text_align(result.step_states[i], LV_TEXT_ALIGN_RIGHT, 0);
       lv_obj_set_style_text_letter_space(result.step_states[i], 2, 0);
+      if (!landscape && row_height < 140) {
+        // Too low for two lines. Keep the step name and drop its description.
+        lv_obj_add_flag(result.step_details[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_align(result.step_icons[i], LV_ALIGN_LEFT_MID, 28, 0);
+        lv_obj_align(result.step_titles[i], LV_ALIGN_LEFT_MID, 126, 0);
+      }
       lv_obj_add_flag(result.steps[i], LV_OBJ_FLAG_HIDDEN);
     }
   } else {

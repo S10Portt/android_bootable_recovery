@@ -851,7 +851,7 @@ void StorageChooser(Tools *state) {
   MainBackground(overlay);
   auto *heading = Label(overlay, "Choose storage", &lv_font_montserrat_48, kText);
   lv_obj_set_pos(heading, 80, 250);
-  auto *list = Scroll(overlay, 420, 2050);
+  auto *list = Scroll(overlay, 420, 2050 - MissingHeight(overlay));
   auto volumes = RecoveryVolumes("storage");
   for (size_t i = 0; i < volumes.size(); ++i) {
     const auto v = volumes[i];
@@ -989,9 +989,30 @@ void BuildFormatData(Tools *state, bool fastboot_mode = false) {
   auto *keyboard = lv_keyboard_create(state->screen);
   phone_keyboard::Apply(keyboard);
   lv_obj_set_align(keyboard, LV_ALIGN_TOP_LEFT);
-  lv_obj_set_pos(keyboard, landscape ? 1100 : 48, landscape ? 330 : 1540);
+  // A short portrait screen has no room for two rows of buttons between the
+  // keyboard and the dock, so Cancel moves next to the format button there.
+  const int bottom = 1540 + FitHeight(state->screen, 1540, 1342);
+  const bool one_button_row = !landscape && bottom < 2882;
+  const int submit_y = one_button_row ? bottom - 132 : 2600;
+  const int half_width = (ContentWidth(state->screen) - 20) / 2;
+  int keyboard_y = 1540;
+  if (one_button_row) {
+    // Close the gaps between the texts as well; the keyboard needs the space.
+    for (auto *text : {warning, encryption}) lv_obj_set_style_text_line_space(text, 4, 0);
+    int y = 630 + mode_offset;
+    const std::pair<lv_obj_t *, int> column[]{
+        {title, 12}, {warning, 20}, {encryption, 24}, {prompt, 14},
+        {state->format_input, 28}};
+    for (const auto &[object, gap] : column) {
+      lv_obj_update_layout(object);
+      lv_obj_set_y(object, y);
+      y += lv_obj_get_height(object) + gap;
+    }
+    keyboard_y = std::min(keyboard_y, y);
+  }
+  lv_obj_set_pos(keyboard, landscape ? 1100 : 48, landscape ? 330 : keyboard_y);
   lv_obj_set_size(keyboard, landscape ? 2004 : ScreenWidth(state->screen) - 96,
-                  landscape ? 850 : 780);
+                  landscape ? 850 : std::min(780, submit_y - 32 - keyboard_y));
   lv_keyboard_set_mode(keyboard, LV_KEYBOARD_MODE_TEXT_LOWER);
   lv_keyboard_set_textarea(keyboard, state->format_input);
 
@@ -1004,8 +1025,9 @@ void BuildFormatData(Tools *state, bool fastboot_mode = false) {
     Run(state, request);
   });
   lv_obj_set_pos(state->format_submit, 80,
-                 (landscape ? 1140 : 2600) + (landscape ? mode_offset : 0));
-  lv_obj_set_size(state->format_submit, landscape ? 450 : ContentWidth(state->screen), 132);
+                 landscape ? 1140 + mode_offset : submit_y);
+  lv_obj_set_size(state->format_submit, landscape ? 450 :
+                  one_button_row ? half_width : ContentWidth(state->screen), 132);
   lv_obj_set_style_bg_color(state->format_submit, kRed, 0);
   lv_obj_set_style_bg_color(state->format_submit, kRedSoft, LV_STATE_PRESSED);
   lv_obj_set_style_bg_color(state->format_submit, kMainPanel, LV_STATE_DISABLED);
@@ -1017,9 +1039,11 @@ void BuildFormatData(Tools *state, bool fastboot_mode = false) {
   auto *cancel = Button(state->screen, "Cancel", [state, fastboot_mode] {
     Open(state, fastboot_mode ? Action::kBack : Action::kWipe);
   });
-  lv_obj_set_pos(cancel, landscape ? 570 : 80,
-                 (landscape ? 1140 : 2770) + (landscape ? mode_offset : 0));
-  lv_obj_set_size(cancel, landscape ? 450 : ContentWidth(state->screen), landscape ? 132 : 112);
+  lv_obj_set_pos(cancel, landscape ? 570 : one_button_row ? 80 + half_width + 20 : 80,
+                 landscape ? 1140 + mode_offset : one_button_row ? submit_y : 2770);
+  lv_obj_set_size(cancel, landscape ? 450 : one_button_row ? half_width
+                                                           : ContentWidth(state->screen),
+                  landscape || one_button_row ? 132 : 112);
 }
 
 lv_obj_t *WorkflowModeCard(lv_obj_t *parent, int x, int y, int width,
@@ -1161,7 +1185,7 @@ void BuildMounts(Tools *state) {
   Header(state->screen, "Mounts", "Manage the device's recovery volumes.", state->callback, state->context);
   const bool landscape = Landscape(state->screen);
   state->list = Scroll(state->screen, landscape ? 340 : 510,
-                       landscape ? 900 : 2260);
+                       landscape ? 900 : FitHeight(state->screen, 510, 2260));
   lv_obj_update_layout(state->list);
   const int row_width = std::max(600, static_cast<int>(lv_obj_get_width(state->list)));
 
@@ -1235,7 +1259,9 @@ void BuildMounts(Tools *state) {
       auto *status = Label(row, is_mounted ? "Mounted" : "Not mounted",
                            &lv_font_montserrat_24,
                            is_mounted ? kAccent : kMutedStrong);
-      SingleLineLabel(status, 220, &lv_font_montserrat_24);
+      FitLabelToLines(status, 220, 1,
+                      {&lv_font_montserrat_24, &lv_font_montserrat_20,
+                       &lv_font_montserrat_18, &lv_font_montserrat_16});
       lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_RIGHT, 0);
       lv_obj_align(status, LV_ALIGN_RIGHT_MID, -154, 0);
 
@@ -3582,7 +3608,7 @@ void BuildLogs(Tools *state) {
   Header(state->screen, "Recovery log", "Latest output from this recovery session.", state->callback, state->context);
   const bool landscape = Landscape(state->screen);
   state->list = Scroll(state->screen, landscape ? 490 : 620,
-                       landscape ? 760 : 2130);
+                       landscape ? 760 : FitHeight(state->screen, 620, 2130));
   auto *text = Label(state->list, ReadLog().c_str(), &lv_font_montserrat_24, kMutedStrong);
   lv_obj_set_width(text, PageWidth(state->screen) - 42);
   auto *refresh = Button(state->screen, "Refresh", [state, text] {
@@ -3657,7 +3683,7 @@ void BuildUsers(Tools *state) {
          state->callback, state->context);
   const bool landscape = Landscape(state->screen);
   state->list = Scroll(state->screen, landscape ? 340 : 452,
-                       landscape ? 930 : 2290);
+                       landscape ? 930 : FitHeight(state->screen, 452, 2290));
   const auto users = RecoveryAndroidUsers();
   lv_obj_update_layout(state->list);
   const int row_width =
@@ -3712,7 +3738,7 @@ void BuildMenu(Tools *state) {
   // above Navigation, with About immediately above the final Reboot action.
   const bool landscape = Landscape(state->screen);
   state->list = Scroll(state->screen, landscape ? 340 : 452,
-                       landscape ? 438 : 1900);
+                       landscape ? 438 : 1900 - MissingHeight(state->screen));
   struct Item { const char *icon, *title, *detail; Action action; };
   const std::array<Item, 12> items{{
     {LV_SYMBOL_DRIVE, "Mounts", "Mount or unmount recovery volumes", Action::kMounts},
@@ -3748,8 +3774,8 @@ void BuildMenu(Tools *state) {
     const int card_width = landscape ? 992 : (page_width - 32) / 2;
     const int card_step = landscape ? 284 : 306;
     const int card_height = landscape ? 260 : 280;
-    const int pinned_y = about ? (landscape ? 798 : 2398)
-                               : (landscape ? 1010 : 2648);
+    const int pinned_y = landscape ? (about ? 798 : 1010)
+        : (about ? 2398 : 2648) - MissingHeight(state->screen);
     lv_obj_set_pos(card, pinned ? 64 : column * (landscape ? 1016 : card_width + 32),
                    pinned ? pinned_y : row * card_step);
     lv_obj_set_size(card, pinned ? (landscape ? 3040 : page_width) : card_width,
@@ -3771,12 +3797,12 @@ void BuildMenu(Tools *state) {
     auto *title = Label(card, item.title, &lv_font_montserrat_36, kText);
     lv_obj_set_pos(title, pinned ? 152 : 164,
                    pinned ? (landscape ? 36 : about ? 42 : 40) : 42);
-    lv_obj_set_width(title, pinned ? (landscape ? 2750 : page_width - 272)
-                                  : card_width - 252);
-    FitLabelToLines(title,
-                    pinned ? (landscape ? 2750 : page_width - 272)
-                           : card_width - 252,
-                    1, {&lv_font_montserrat_36, &lv_font_montserrat_32,
+    // The arrow sits below the title. A card narrower than the designed 640 px
+    // may use the space above it, so that the title keeps a readable size.
+    const int title_width = pinned ? (landscape ? 2750 : page_width - 272)
+        : card_width < 640 ? std::min(388, card_width - 188) : card_width - 252;
+    lv_obj_set_width(title, title_width);
+    FitLabelToLines(title, title_width, 1, {&lv_font_montserrat_36, &lv_font_montserrat_32,
                         &lv_font_montserrat_28, &lv_font_montserrat_24,
                         &lv_font_montserrat_20, &lv_font_montserrat_18,
                         &lv_font_montserrat_16});

@@ -582,7 +582,19 @@ DecryptScene BuildDecryptScene(lv_obj_t *screen, int credential_type,
   const bool pin = credential_type == 3;
 
   // A small native lock illustration keeps startup lightweight.
+  // On a short portrait screen the buttons and the hint would end below the
+  // screen. Move the credential panel up, first into the space of the emblem
+  // and then into the empty upper part of the panel.
+  const int content_bottom = pin ? 2722 : 2988;
+  const int lift = widgets::Landscape(screen) ? 0 : std::clamp(
+      content_bottom - static_cast<int>(lv_obj_get_height(screen)), 0, 548);
+  const int title_lift = std::min(lift, 274);
+  // What is still missing comes from the gap between the input and the buttons.
+  const int squeeze = lift == 0 ? 0 : std::clamp(
+      content_bottom - lift - static_cast<int>(lv_obj_get_height(screen)), 0, 200);
+
   lv_obj_t *emblem = lv_obj_create(screen);
+  if (lift > 0) lv_obj_add_flag(emblem, LV_OBJ_FLAG_HIDDEN);
   Clear(emblem);
   lv_obj_set_size(emblem, 208, 208);
   lv_obj_align(emblem, LV_ALIGN_TOP_MID, 0, 310);
@@ -630,9 +642,9 @@ DecryptScene BuildDecryptScene(lv_obj_t *screen, int credential_type,
   lv_obj_t *title =
       Label(screen, title_text.c_str(), &lv_font_montserrat_48, kText);
   state->title = title;
-  lv_obj_set_width(title, 1280);
+  lv_obj_set_width(title, std::min(1280, static_cast<int>(lv_obj_get_width(screen)) - 80));
   lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 584);
+  lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 584 - title_lift);
   lv_obj_t *subtitle = Label(
       screen,
       state->screen_lock ? "Use your AERA PIN to continue." :
@@ -640,12 +652,12 @@ DecryptScene BuildDecryptScene(lv_obj_t *screen, int credential_type,
       (credential_type == 2 ? "Draw your phone's unlock pattern." :
                               "Use your phone's password to continue."),
       &lv_font_montserrat_32, kMuted);
-  lv_obj_align(subtitle, LV_ALIGN_TOP_MID, 0, 672);
+  lv_obj_align(subtitle, LV_ALIGN_TOP_MID, 0, 672 - title_lift);
 
   lv_obj_t *panel = lv_obj_create(screen);
   Clear(panel);
   lv_obj_set_pos(panel, (static_cast<int>(lv_obj_get_width(screen)) - 1184) / 2,
-                 pin ? 780 : 740);
+                 (pin ? 780 : 740) - lift);
   lv_obj_set_size(panel, 1184, 2260);
   lv_obj_set_style_pad_all(panel, 0, 0);
 
@@ -664,7 +676,7 @@ DecryptScene BuildDecryptScene(lv_obj_t *screen, int credential_type,
 
   state->submit =
       MakeButton(panel, state->screen_lock ? "Unlock" : state->secondary ? "Unlock user" : "Unlock storage", kAccent, kCanvas);
-  lv_obj_set_pos(state->submit, 86, pin ? 1510 : 1818);
+  lv_obj_set_pos(state->submit, 86, (pin ? 1510 : 1818) - squeeze);
   lv_obj_set_size(state->submit, 1012, 142);
   lv_obj_set_style_radius(state->submit, 71, 0);
   state->submit_label = lv_obj_get_child(state->submit, 0);
@@ -679,7 +691,7 @@ DecryptScene BuildDecryptScene(lv_obj_t *screen, int credential_type,
   lv_obj_t *skip = MakeButton(panel, state->screen_lock ? "Cancel" : "Skip for now", kCanvas,
                               kMutedStrong);
   lv_obj_set_style_bg_opa(skip, LV_OPA_TRANSP, 0);
-  lv_obj_set_pos(skip, 86, pin ? 1690 : 1990);
+  lv_obj_set_pos(skip, 86, (pin ? 1690 : 1990) - squeeze);
   lv_obj_set_size(skip, 1012, 132);
   Bind(skip, Action::kDecryptSkip, state);
 
@@ -691,7 +703,8 @@ DecryptScene BuildDecryptScene(lv_obj_t *screen, int credential_type,
       &lv_font_montserrat_24, kDim);
   lv_obj_set_width(hint, 1184);
   lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, pin ? -340 : -70);
+  lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0,
+               pin ? -std::max(40, 340 - widgets::MissingHeight(screen)) : -70);
 
   AnimateEnter(emblem, 0, 16);
   AnimateEnter(title, 30, 20);

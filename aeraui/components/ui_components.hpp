@@ -70,6 +70,26 @@ inline int ContentWidth(lv_obj_t *object) {
   return ScreenWidth(object) - 2 * ContentMargin;
 }
 
+// Portrait pages are laid out for a screen that is 3168 px tall. Returns how
+// much shorter the object's screen is, or 0 in landscape and on taller screens.
+// Subtract it from positions that belong to the bottom of the page.
+inline int MissingHeight(lv_obj_t *object) {
+  lv_obj_t *screen = object == nullptr ? nullptr : lv_obj_get_screen(object);
+  if (screen == nullptr || Landscape(object)) return 0;
+  return std::max(0, DisplayTransform::kDesignHeight -
+                         static_cast<int>(lv_obj_get_height(screen)));
+}
+
+inline int NavigationHeight(lv_obj_t *screen);
+
+// Height of portrait content that starts at y. Uses the height the page was
+// designed with unless the content would then reach the navigation dock.
+inline int FitHeight(lv_obj_t *screen, int y, int designed) {
+  constexpr int kDockGap = 24;
+  return std::min(designed, static_cast<int>(lv_obj_get_height(screen)) -
+                                NavigationHeight(screen) - kDockGap - y);
+}
+
 inline bool DismissModal(lv_obj_t *screen) {
   if (text_edit::Dismiss(screen)) return true;
   for (int i = static_cast<int>(lv_obj_get_child_count(screen)) - 1; i >= 0; --i) {
@@ -191,6 +211,12 @@ inline void FitLabelToLines(
 inline void FitButtonLabel(lv_obj_t *button) {
   if (button == nullptr || lv_obj_get_child_count(button) == 0) return;
   auto *label = lv_obj_get_child(button, 0);
+  if (lv_obj_has_flag(label, LV_OBJ_FLAG_HIDDEN)) {
+    // It only names a button that shows an icon. Keep the name complete instead
+    // of shortening it to the width of the button.
+    lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
+    return;
+  }
   const int width = std::max(40, static_cast<int>(lv_obj_get_width(button)) - 48);
   FitLabelToLines(label, width, 1,
                   {&lv_font_montserrat_32, &lv_font_montserrat_28,
@@ -298,14 +324,17 @@ inline lv_obj_t *Navigation(lv_obj_t *screen, Action active,
   const bool minimal = layout == DockLayout::kMinimal;
   const bool icons_only = layout == DockLayout::kIcons;
   const bool text_only = layout == DockLayout::kTextOnly;
-  const int bar_width = landscape
+  // The dock keeps its size on wide screens and shrinks on narrow ones.
+  constexpr int kDockMargin = 40;
+  const int shelf_width = landscape
       ? (icons_only ? 1120 : minimal ? 1360 : compact || text_only ? 1600 : 1800)
-      : (icons_only ? 860 : minimal ? 1120 : compact || text_only ? 1280 : 1440);
+      : std::min(icons_only ? 860 : minimal ? 1120 : compact || text_only ? 1280 : 1200,
+                 ScreenWidth(screen) - 2 * kDockMargin);
+  const int shelf_x = landscape || compact || minimal || icons_only || text_only ? 0
+      : std::min(120, (ScreenWidth(screen) - shelf_width) / 2);
+  const int bar_width = shelf_width + 2 * shelf_x;
   const int bar_height = NavigationHeight(screen);
-  const int shelf_x = landscape || compact || minimal || icons_only || text_only ? 0 : 120;
   const int shelf_y = minimal ? 4 : landscape ? 8 : 18;
-  const int shelf_width = landscape || compact || minimal || icons_only || text_only
-      ? bar_width : 1200;
   const int shelf_height = minimal ? bar_height - 8 :
       landscape ? 140 : compact || icons_only || text_only ? 156 : 180;
   auto *bar = lv_obj_create(screen);
@@ -811,7 +840,8 @@ inline void Sheet(lv_obj_t *screen, const std::string &title,
     auto *slider = lv_obj_create(sheet);
     confirm_slider = slider;
     Clear(slider);
-    const int track_width = compact_glass ? 1020 : kConfirmTrackWidth;
+    const int track_width = std::min(compact_glass ? 1020 : static_cast<int>(kConfirmTrackWidth),
+                                     sheet_width - (compact_glass ? 96 : 112));
     state->slider_travel =
         track_width - kConfirmKnobSize - 2 * kConfirmKnobInset;
     lv_obj_set_size(slider, track_width, kConfirmTrackHeight);
