@@ -80,6 +80,14 @@ int main() {
   assert(!Decode("1 \"a\" \"1\" \"a\" \"2\"", &decoded));
   assert(!Decode("1 \"a\" \"1\" garbage", &decoded));
   assert(!Decode("1 \"a\" \"hello\nworld\"", &decoded));
+  // Exynos hangs at reboot while a cluster cannot slow down.
+  put(cpu + "scaling_driver", "exynos_cpufreq");
+  assert(find("max frequency (kHz)", "CPU").choices.size() == 3);
+  assert(find("Governor", "CPU").choices == (std::vector<std::string>{"schedutil", "powersave"}));
+  for (const auto &setting : kernel.Discover()) assert(setting.name != "min frequency (kHz)");
+  assert(!kernel.Apply(minimum.id, "1500000", &error));
+  put(cpu + "scaling_driver", "qcom-cpufreq-hw");
+  assert(find("min frequency (kHz)", "CPU").choices.size() == 3);
   kernel.Load({{"retired.setting", "old"}});
   bool unavailable = false;
   for (const auto &setting : kernel.Discover())

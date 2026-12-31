@@ -139,17 +139,25 @@ std::vector<Setting> Settings::Discover() {
     if (cpus.empty()) continue;
     const std::string key = "cpu." + Identity(cpus);
     const std::string device = "CPU " + cpus;
-    add(key + ".governor", "CPU", device, "Governor", base + "/scaling_governor",
-        Words(Read(base + "/scaling_available_governors")));
+    // The Exynos driver waits at reboot until each cluster has slowed down. A
+    // raised floor or a fixed-speed governor prevents that, so the phone hangs
+    // with a black screen. Do not offer either there.
+    const bool must_slow_down = Read(base + "/scaling_driver") == "exynos_cpufreq";
+    auto governors = Words(Read(base + "/scaling_available_governors"));
+    if (must_slow_down)
+      governors.erase(std::remove_if(governors.begin(), governors.end(), [](const std::string &name) {
+        return name == "performance" || name == "userspace"; }), governors.end());
+    add(key + ".governor", "CPU", device, "Governor", base + "/scaling_governor", std::move(governors));
     int64_t lo, hi;
     if (Number(Read(base + "/cpuinfo_min_freq"), &lo) && Number(Read(base + "/cpuinfo_max_freq"), &hi)) {
       auto frequencies = Words(Read(base + "/scaling_available_frequencies"));
-      for (const char *limit : {"min", "max"}) {
+      for (const std::string limit : {"min", "max"}) {
+        if (must_slow_down && limit == "min") continue;
         const std::string path = base + "/scaling_" + limit + "_freq";
         auto available = frequencies;
         for (const auto &v : {Read(base + "/cpuinfo_min_freq"), Read(base + "/cpuinfo_max_freq")})
           if (std::find(available.begin(), available.end(), v) == available.end()) available.push_back(v);
-        add(key + "." + limit, "CPU", device, std::string(limit) + " frequency (kHz)", path,
+        add(key + "." + limit, "CPU", device, limit + " frequency (kHz)", path,
             frequencies.empty() ? std::vector<std::string>{} : available, lo, hi);
       }
     }

@@ -43,6 +43,8 @@ constexpr char kPrimeMinFrequency[] =
     "/sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq";
 constexpr char kPrimeMaxFrequency[] =
     "/sys/devices/system/cpu/cpufreq/policy6/cpuinfo_max_freq";
+constexpr char kPrimeDriver[] =
+    "/sys/devices/system/cpu/cpufreq/policy6/scaling_driver";
 constexpr char kGpuMinPowerLevel[] =
     "/sys/class/kgsl/kgsl-3d0/min_pwrlevel";
 constexpr char kGpuPowerLevelCount[] =
@@ -129,7 +131,14 @@ class InteractionBoost final {
 
   private:
     void DiscoverControls() {
-        if (!cpu_controls_valid_) {
+        // On reboot the Exynos driver lowers every cluster and loops until the
+        // clock has followed, which never happens below scaling_min_freq. A
+        // floor that is still set when recovery is killed (adb reboot) then
+        // hangs the phone with a black screen. Its kernel boosts on touch
+        // itself, so leave the floor alone there.
+        std::string driver;
+        if (!cpu_controls_valid_ && ReadControl(kPrimeDriver, &driver) &&
+            driver != "exynos_cpufreq") {
             cpu_controls_valid_ =
                 ReadControl(kPrimeMinFrequency, &original_cpu_min_) &&
                 ReadControl(kPrimeMaxFrequency, &boost_cpu_min_);
